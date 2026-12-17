@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roster Splitter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef1f5; --surface:#ffffff; --ink:#18212d; --muted:#5d6b7c; --line:#d3dae3;
+  --accent:#2a4fc7; --accent-ink:#ffffff; --accent-soft:#e3e9fb;
+  --warn:#9a5b00; --warn-soft:#fbefd6; --danger:#b3261e; --ok:#1f7a4d; --ok-soft:#dff3e8;
+  --shadow:0 12px 40px rgba(20,30,50,.18);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12171e; --surface:#1b222b; --ink:#e6ebf2; --muted:#93a0b1; --line:#2d3743;
+    --accent:#7d9bff; --accent-ink:#0d1526; --accent-soft:#222e52;
+    --warn:#f0b955; --warn-soft:#3a2d12; --danger:#ff8a80; --ok:#6fd6a0; --ok-soft:#183a29;
+    --shadow:0 12px 40px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12171e; --surface:#1b222b; --ink:#e6ebf2; --muted:#93a0b1; --line:#2d3743;
+  --accent:#7d9bff; --accent-ink:#0d1526; --accent-soft:#222e52;
+  --warn:#f0b955; --warn-soft:#3a2d12; --danger:#ff8a80; --ok:#6fd6a0; --ok-soft:#183a29;
+  --shadow:0 12px 40px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--surface);z-index:30}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none !important}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:12px 20px}
+.brand{font-family:"IBM Plex Serif",Georgia,serif;font-weight:600;font-size:20px;letter-spacing:-.01em;margin:0}
+.fileinfo{color:var(--muted);font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.gear{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:0;border:1px solid var(--line);background:var(--surface)}
+.gear:hover{border-color:var(--accent);color:var(--accent)}
+.gear svg{width:20px;height:20px}
+
+main{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;padding:20px;max-width:1400px;margin:0 auto}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:14px}}
+
+.banner{grid-column:1/-1;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--surface)}
+.banner.draft{background:var(--warn-soft);border-color:var(--warn)}
+.banner.edits{background:var(--accent-soft);border-color:var(--accent)}
+.banner.note{color:var(--muted);font-size:13px}
+.banner .acts{display:flex;gap:8px;flex-wrap:wrap}
+
+.empty{grid-column:1/-1;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:56px 24px;text-align:center}
+.empty h2{font-family:"IBM Plex Serif",Georgia,serif;margin:0 0 8px;font-size:22px}
+.empty p{margin:0 auto 20px;max-width:50ch;color:var(--muted)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.side{align-self:start;max-height:calc(100vh - 110px);overflow:auto}
+@media (max-width:860px){.side{max-height:none}}
+.stats{display:flex;gap:0;border-bottom:1px solid var(--line)}
+.stat{flex:1;padding:14px 16px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-size:22px;font-weight:600;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted)}
+.catbox{padding:12px 16px;border-bottom:1px solid var(--line)}
+.catbox label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.catbox select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.catbox.active select{border-color:var(--accent);background:var(--accent-soft)}
+.sect{padding:12px 16px 2px;font-size:13px;font-weight:600;color:var(--muted)}
+.tgroup{border-bottom:1px solid var(--line)}
+.tgroup:last-child{border-bottom:0}
+.thead{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px 6px;font-weight:600}
+.thead small{color:var(--muted);font-weight:500}
+.item{display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:7px 16px 7px 28px}
+.item:hover{background:var(--bg)}
+.item[aria-current="true"]{background:var(--accent-soft);border-left-color:var(--accent);font-weight:500}
+.item .n{font-variant-numeric:tabular-nums;color:var(--muted)}
+.item.nomatch{padding-left:16px}
+.nm-wrap{background:var(--warn-soft)}
+.nm-wrap .item[aria-current="true"]{background:var(--warn-soft);border-left-color:var(--warn)}
+
+.view-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.view-head h2{margin:0;font-family:"IBM Plex Serif",Georgia,serif;font-size:20px;letter-spacing:-.01em}
+.view-head p{margin:2px 0 0;color:var(--muted);font-size:13px;max-width:70ch}
+.tablewrap{overflow-x:auto;max-height:calc(100vh - 230px)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--surface);font-weight:600;color:var(--muted);font-size:13px;padding:9px 12px;z-index:1}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.rownum{color:var(--muted);width:1%;font-variant-numeric:tabular-nums}
+td.edited{background:var(--accent-soft)}
+td.blank{background:var(--warn-soft)}
+td.na{color:var(--muted)}
+.cell{width:100%;min-width:170px;padding:6px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:inherit}
+.cell:hover{border-color:var(--line)}
+.cell:focus{border-color:var(--accent);background:var(--surface)}
+.help{padding:10px 18px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line)}
+
+.error{grid-column:1/-1;background:var(--warn-soft);border:1px solid var(--warn);color:var(--ink);border-radius:12px;padding:16px 18px}
+.error b{color:var(--warn)}
+
+/* settings drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,15,25,.45);z-index:40;display:none}
+.scrim.open{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--surface);z-index:50;box-shadow:var(--shadow);transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.drawer.open{transform:none}
+@media (prefers-reduced-motion:reduce){.drawer{transition:none}}
+.drawer header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drawer h2{margin:0;font-size:18px;font-family:"IBM Plex Serif",Georgia,serif}
+.drawer .body{padding:20px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:24px}
+.drawer h3{margin:0 0 8px;font-size:14px}
+.drop{border:1.5px dashed var(--accent);background:var(--accent-soft);border-radius:10px;padding:22px 16px;text-align:center}
+.drop.over{background:var(--accent);color:var(--accent-ink)}
+.drop p{margin:6px 0 12px;font-size:13px;color:var(--muted)}
+.drop.over p{color:inherit}
+.hint{font-size:13px;color:var(--muted);margin:10px 0 0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+label.field{display:block;font-size:13px;margin-bottom:10px;color:var(--muted)}
+label.field input[type=text],label.field textarea{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+label.field textarea{min-height:84px;resize:vertical}
+label.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin-bottom:10px}
+label.check input{margin-top:4px}
+label.check small{display:block;color:var(--muted)}
+.close{border:0;background:none;font-size:22px;line-height:1;padding:4px 8px;border-radius:6px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;display:none;max-width:90vw}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1 class="brand">Roster Splitter</h1>
+  <div class="fileinfo" id="fileinfo">Loading…</div>
+  <button class="btn primary" id="dlBtn" disabled>Download Excel</button>
+  <button class="gear" id="gearBtn" aria-label="Settings and weekly upload" title="Settings and weekly upload" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+</header>
+
+<main id="main"></main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Settings" aria-hidden="true">
+  <header>
+    <h2>Settings</h2>
+    <button class="close" id="closeBtn" aria-label="Close settings">&times;</button>
+  </header>
+  <div class="body">
+    <section>
+      <h3>Weekly upload</h3>
+      <div class="drop" id="drop">
+        <strong>Drop this week’s Excel file here</strong>
+        <p>.xlsx, .xls or .csv. The first sheet is used.</p>
+        <button class="btn primary" id="pickBtn">Choose file</button>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+      <p class="hint" id="shareHint"></p>
+    </section>
+
+    <section>
+      <h3>Column titles to look for</h3>
+      <label class="field">Display name
+        <input type="text" id="colDisplay">
+      </label>
+      <label class="field">Employee type (first grouping)
+        <input type="text" id="colType">
+      </label>
+      <label class="field">Augment staff (second grouping)
+        <input type="text" id="colAug">
+      </label>
+    </section>
+
+    <section>
+      <h3>Category rules</h3>
+      <label class="field">State Employee: Employee Type is one of (one per line)
+        <textarea id="stateTypes"></textarea>
+      </label>
+      <label class="field">Outside agency employees: Employee Type is one of (one per line)
+        <textarea id="outsideTypes"></textarea>
+      </label>
+      <p class="hint">State and outside agency employees don’t need an Augment Staff value. They are never flagged for it and are sorted after everyone else.</p>
+      <label class="field">Staff Augmented: Augment Staff equals
+        <input type="text" id="augYes">
+      </label>
+      <label class="field">External Consultant: Augment Staff equals
+        <input type="text" id="augNo">
+      </label>
+      <p class="hint">Matching ignores capital letters and extra spaces.</p>
+    </section>
+
+    <section>
+      <h3>Output options</h3>
+      <label class="check"><input type="checkbox" id="optCatSheets">
+        <span>Include the category sheets in the Excel file<small>State Employee, Staff Augmented, External Consultant and Needs Info (users with a blank field).</small></span></label>
+      <label class="check"><input type="checkbox" id="optNoMatch">
+        <span>Put users with no match on a “No Match” sheet<small>Users who are the only one with their Employee Type and Augment Staff combination.</small></span></label>
+      <label class="check"><input type="checkbox" id="optAll">
+        <span>Include an “All Users” sheet</span></label>
+      <label class="check"><input type="checkbox" id="optSummary">
+        <span>Include a “Summary” sheet in the Excel file<small>Explains the file and links to every sheet.</small></span></label>
+      <label class="check"><input type="checkbox" id="optAllCols">
+        <span>Show every column in the on-screen table<small>The downloaded Excel always keeps every column.</small></span></label>
+      <p class="hint" id="settingsHint"></p>
+    </section>
+
+    <section>
+      <h3>Saved edits</h3>
+      <p class="hint" style="margin-top:0" id="savedInfo"></p>
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="optKeepEdits">
+        <span>Saved edits win over the new file<small>Off: a saved edit only fills a field that is blank in the new file. Display Name fixes always apply.</small></span></label>
+      <div class="btnrow">
+        <button class="btn" id="exportEdits">Export backup</button>
+        <button class="btn" id="importEditsBtn">Import backup</button>
+        <button class="btn" id="clearEdits">Clear saved edits</button>
+        <input type="file" id="importInput" accept=".json,application/json" hidden>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>window.XLSX||document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>')</script>
+<script>
+(function(){
+  "use strict";
+
+  var DEFAULTS = {
+    colDisplay:"Display Name", colType:"Employee Type", colAug:"Augment Staff",
+    stateTypes:["Senior Management Service","Other Personal Services (OPS) Staff","Select Exempt Service"],
+    outsideTypes:["Outside Agency"],
+    augYes:"yes", augNo:"no",
+    optNoMatch:true, optAll:false, optSummary:true, optAllCols:false, optCatSheets:true, optKeepEdits:false
+  };
+  var settings = Object.assign({}, DEFAULTS);
+  try {
+    var saved = localStorage.getItem("rosterSplitter:settings");
+    if (saved) settings = Object.assign({}, DEFAULTS, JSON.parse(saved));
+  } catch (e) { /* storage may be empty or blocked */ }
+  function saveSettingsLocal(){ try { localStorage.setItem("rosterSplitter:settings", JSON.stringify(settings)); } catch (e) {} }
+
+  // mode: loading | viewer | editor | local
+  var ctx = { mode:"loading", db:null, shared:null, sharedData:null, slow:false, metaSeen:false };
+  var state = { fileName:"", headers:[], rows:[], orig:[], updatedAt:null, draft:false, editOnly:false, cols:null, sheets:[], cats:[], current:null, error:null };
+
+  var $ = function(id){ return document.getElementById(id); };
+  function el(tag, attrs, children){
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function(k){
+      if (k === "text") n.textContent = attrs[k];
+      else if (k === "class") n.className = attrs[k];
+      else if (k.slice(0,2) === "on") n.addEventListener(k.slice(2), attrs[k]);
+      else n.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function(c){ if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function toast(msg){
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("show"); }, 5000);
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function fmtDate(iso){
+    if (!iso) return "";
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString(undefined, { dateStyle:"medium", timeStyle:"short" });
+  }
+  function str(v){ return v == null ? "" : String(v); }
+  function norm(s){ return str(s).trim().toLowerCase().replace(/\s+/g, " "); }
+
+  /* ---------- settings drawer ---------- */
+  function openDrawer(){ $("drawer").classList.add("open"); $("scrim").classList.add("open"); $("drawer").setAttribute("aria-hidden","false"); }
+  function closeDrawer(){ $("drawer").classList.remove("open"); $("scrim").classList.remove("open"); $("drawer").setAttribute("aria-hidden","true"); }
+  $("gearBtn").addEventListener("click", openDrawer);
+  $("closeBtn").addEventListener("click", closeDrawer);
+  $("scrim").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeDrawer(); });
+
+  var CHECKS = ["optNoMatch","optAll","optSummary","optAllCols","optCatSheets","optKeepEdits"];
+  function syncSettingsUI(){
+    $("colDisplay").value = settings.colDisplay;
+    $("colType").value = settings.colType;
+    $("colAug").value = settings.colAug;
+    $("stateTypes").value = (settings.stateTypes || []).join("\n");
+    $("outsideTypes").value = (settings.outsideTypes || []).join("\n");
+    $("augYes").value = settings.augYes;
+    $("augNo").value = settings.augNo;
+    CHECKS.forEach(function(k){ $(k).checked = !!settings[k]; });
+    refreshSaved();
+  }
+  function updateChrome(){
+    $("gearBtn").hidden = (ctx.mode === "viewer" || ctx.mode === "loading");
+    $("shareHint").textContent = ctx.mode === "editor"
+      ? "Uploading creates a draft for you to check. Nobody else sees it until you choose Share update."
+      : ctx.mode === "local"
+        ? "Your file is read in this browser only. Nothing is uploaded anywhere."
+        : "";
+    $("settingsHint").textContent = ctx.mode === "editor" ? "These settings apply for everyone viewing the page." : "";
+  }
+  async function persistSettings(){
+    saveSettingsLocal();
+    if (ctx.mode === "editor" && ctx.db) {
+      try { await ctx.db.doc("meta/settings").set({ settings: settings }); }
+      catch (e) { toast("Settings saved on this device only. Sharing them failed."); }
+    }
+  }
+  ["colDisplay","colType","colAug","augYes","augNo"].forEach(function(k){
+    $(k).addEventListener("change", function(){ settings[k] = $(k).value.trim() || DEFAULTS[k]; $(k).value = settings[k]; persistSettings(); regroup(); });
+  });
+  $("stateTypes").addEventListener("change", function(){
+    var list = $("stateTypes").value.split(/\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    settings.stateTypes = list.length ? list : DEFAULTS.stateTypes.slice();
+    $("stateTypes").value = settings.stateTypes.join("\n");
+    persistSettings(); regroup();
+  });
+  $("outsideTypes").addEventListener("change", function(){
+    var list = $("outsideTypes").value.split(/\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    settings.outsideTypes = list.length ? list : DEFAULTS.outsideTypes.slice();
+    $("outsideTypes").value = settings.outsideTypes.join("\n");
+    persistSettings(); regroup();
+  });
+  CHECKS.forEach(function(k){
+    $(k).addEventListener("change", function(){ settings[k] = $(k).checked; persistSettings(); regroup(); });
+  });
+
+  /* ---------- saved edits (remembered between weekly uploads) ---------- */
+  var OV_KEY = "rosterSplitter:overrides";
+  function loadOverrides(){
+    try { var o = JSON.parse(localStorage.getItem(OV_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
+    catch (e) { return {}; }
+  }
+  function saveOverrides(o){
+    try { localStorage.setItem(OV_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
+  }
+  function refreshSaved(){
+    var n = Object.keys(loadOverrides()).length;
+    $("savedInfo").textContent = (n
+      ? n + (n === 1 ? " user has" : " users have") + " saved edits that are reapplied to every new upload."
+      : "No saved edits yet. Changes you make are remembered for next week’s upload.")
+      + " They are stored in this browser. Export a backup to move them to another computer.";
+  }
+  function headerFor(headers, name){
+    var t = norm(name);
+    for (var i = 0; i < headers.length; i++) if (norm(headers[i]) === t) return headers[i];
+    return null;
+  }
+  // Reapply saved edits to a freshly loaded file. Returns { rows, applied, dropped }.
+  function applyOverrides(rows, headers){
+    var c = { display:headerFor(headers, settings.colDisplay), type:headerFor(headers, settings.colType), aug:headerFor(headers, settings.colAug) };
+    if (!c.display || !c.type || !c.aug) return { rows:rows, applied:0, dropped:0 };
+    var ov = loadOverrides(), applied = 0, dropped = 0, store = false;
+    var out = rows.map(function(r){
+      var key = norm(r[c.display]), o = ov[key];
+      if (!key || !o) return r;
+      var n = Object.assign({}, r), touched = false;
+      ["display","type","aug"].forEach(function(f){
+        if (!(f in o)) return;
+        var h = c[f], cur = str(r[h]).trim(), want = str(o[f]).trim();
+        if (cur === want) { if (f !== "display" && !settings.optKeepEdits) { delete o[f]; store = true; } return; }
+        if (f === "display" || settings.optKeepEdits || cur === "") { n[h] = want; touched = true; }
+        else { delete o[f]; dropped++; store = true; } // the new file has its own value, so it wins
+      });
+      if (!Object.keys(o).length) { delete ov[key]; store = true; }
+      if (touched) applied++;
+      return n;
+    });
+    if (store) saveOverrides(ov);
+    return { rows:out, applied:applied, dropped:dropped };
+  }
+  // Remember one edit. Returns "noname" when the user can't be matched next week.
+  function rememberEdit(r, h, val){
+    if (ctx.mode === "viewer") return "";
+    var cols = state.cols;
+    var role = h === cols.display ? "display" : h === cols.type ? "type" : h === cols.aug ? "aug" : null;
+    if (!role) return "";
+    var base = state.orig[r.__id];
+    var key = norm(base ? base[cols.display] : "");
+    if (!key) return "noname";
+    var ov = loadOverrides();
+    ov[key] = ov[key] || {};
+    ov[key][role] = val;
+    saveOverrides(ov); refreshSaved();
+    return "";
+  }
+  function forgetAllForFile(){
+    var ov = loadOverrides();
+    state.orig.forEach(function(o){ if (state.cols) delete ov[norm(o[state.cols.display])]; });
+    saveOverrides(ov); refreshSaved();
+  }
+  $("exportEdits").addEventListener("click", async function(){
+    var ov = loadOverrides();
+    if (!Object.keys(ov).length) { toast("There are no saved edits to export yet."); return; }
+    try {
+      await saveBlob("roster-saved-edits-" + new Date().toISOString().slice(0,10) + ".json", new Blob([JSON.stringify(ov, null, 2)], { type:"application/json" }));
+      toast("Backup saved.");
+    } catch (err) { if (!(err && err.code === "declined")) toast("Could not save the backup" + (err && err.message ? ": " + err.message : ".")); }
+  });
+  $("importEditsBtn").addEventListener("click", function(){ $("importInput").click(); });
+  $("importInput").addEventListener("change", function(){
+    var f = $("importInput").files[0]; $("importInput").value = "";
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try {
+        var inc = JSON.parse(rd.result);
+        if (!inc || typeof inc !== "object" || Array.isArray(inc)) throw new Error("bad");
+        var ov = loadOverrides(), n = 0;
+        Object.keys(inc).forEach(function(k){
+          if (inc[k] && typeof inc[k] === "object") { ov[k] = Object.assign(ov[k] || {}, inc[k]); n++; }
+        });
+        saveOverrides(ov); refreshSaved();
+        toast("Imported saved edits for " + n + (n === 1 ? " user." : " users."));
+      } catch (e) { toast("That file is not a saved-edits backup."); }
+    };
+    rd.readAsText(f);
+  });
+  $("clearEdits").addEventListener("click", function(){
+    var b = $("clearEdits");
+    if (b.dataset.armed === "1") {
+      b.dataset.armed = ""; b.textContent = "Clear saved edits";
+      saveOverrides({}); refreshSaved(); toast("Saved edits cleared. New uploads will use the file as it is.");
+    } else {
+      b.dataset.armed = "1"; b.textContent = "Click again to confirm";
+      setTimeout(function(){ b.dataset.armed = ""; b.textContent = "Clear saved edits"; }, 4000);
+    }
+  });
+
+  /* ---------- rows, edits ---------- */
+  function mkRow(src, i){
+    var c = Object.assign({}, src);
+    Object.defineProperty(c, "__id", { value:i, enumerable:false });
+    return c;
+  }
+  function cloneRows(list){ return list.map(mkRow); }
+
+  function applyData(d, isDraft){
+    state.fileName = d ? d.fileName : "";
+    state.headers = d ? d.headers : [];
+    state.rows = d ? cloneRows(d.rows) : [];
+    state.orig = d ? (d.origRows || d.rows).map(function(r){ return Object.assign({}, r); }) : [];
+    state.updatedAt = d ? d.updatedAt : null;
+    state.draft = !!isDraft;
+    state.editOnly = false;
+    regroup();
+  }
+
+  function keyHeaders(){ return state.cols ? [state.cols.display, state.cols.type, state.cols.aug] : []; }
+  function isEdited(r, h){
+    var o = state.orig[r.__id];
+    return !!o && str(o[h]).trim() !== str(r[h]).trim();
+  }
+  function editCount(){
+    if (!state.cols) return 0;
+    var keys = keyHeaders(), n = 0;
+    state.rows.forEach(function(r){ if (keys.some(function(h){ return isEdited(r, h); })) n++; });
+    return n;
+  }
+  function undoEdits(){
+    forgetAllForFile();
+    state.rows = cloneRows(state.orig);
+    if (state.editOnly) { state.draft = false; state.editOnly = false; }
+    regroup();
+    toast("All edits undone.");
+  }
+
+  function commitEdit(r, h, val){
+    val = str(val).trim();
+    if (str(r[h]).trim() === val) { render(); return; }
+    r[h] = val;
+    var mem = rememberEdit(r, h, val);
+    if (ctx.mode === "editor" && !state.draft) { state.draft = true; state.editOnly = true; }
+    regroup();
+    var warn = mem === "noname" ? " This user has no name in the file, so the change can’t be remembered for next week." : "";
+    if (h !== state.cols.display) {
+      var where = membership(r);
+      toast((str(r[state.cols.display]) || "User") + " is now in: " + (where.length ? where.join(", ") : "no sheet") + "." + warn);
+    } else if (warn) toast("Name changed." + warn);
+  }
+  function membership(r){
+    var out = [];
+    state.cats.forEach(function(c){ if (c.rows.indexOf(r) >= 0) out.push(c.name); });
+    state.sheets.forEach(function(s){ if (s.kind !== "all" && s.rows.indexOf(r) >= 0) out.push(s.name); });
+    return out;
+  }
+
+  /* ---------- file loading ---------- */
+  var drop = $("drop"), input = $("fileInput");
+  $("pickBtn").addEventListener("click", function(){ input.click(); });
+  input.addEventListener("change", function(){ if (input.files[0]) loadFile(input.files[0]); input.value = ""; });
+  ["dragenter","dragover"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave","drop"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function(e){ var f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+  function loadFile(file){
+    if (typeof XLSX === "undefined") { toast("The Excel library could not load. Check your connection and reload the page."); return; }
+    var reader = new FileReader();
+    reader.onerror = function(){ toast("Could not read that file."); };
+    reader.onload = function(){
+      try {
+        var wb = XLSX.read(reader.result, { type:"array" });
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        var rows = XLSX.utils.sheet_to_json(ws, { defval:"", raw:false });
+        var headers = rows.length ? Object.keys(rows[0]) : (XLSX.utils.sheet_to_json(ws, { header:1, defval:"" })[0] || []).map(String);
+        state.current = null;
+        closeDrawer();
+        var res = applyOverrides(rows, headers);
+        applyData({ fileName:file.name, headers:headers, rows:res.rows, origRows:rows, updatedAt:new Date().toISOString() }, ctx.mode === "editor");
+        var msg = (ctx.mode === "editor" ? "Draft ready. Check it, then choose Share update." : "Loaded " + rows.length + " users from " + file.name + ".");
+        if (res.applied) msg += " Reapplied your saved changes to " + res.applied + (res.applied === 1 ? " user." : " users.");
+        if (res.dropped) msg += " " + res.dropped + " saved " + (res.dropped === 1 ? "value was" : "values were") + " dropped because the new file now has its own.";
+        toast(msg);
+      } catch (err) {
+        toast("That file could not be opened as a spreadsheet.");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  /* ---------- grouping ---------- */
+  function findHeader(name){
+    var target = norm(name);
+    for (var i = 0; i < state.headers.length; i++) if (norm(state.headers[i]) === target) return state.headers[i];
+    return null;
+  }
+  function clean(v){ var s = str(v).trim(); return s === "" ? "(Blank)" : s; }
+
+  function sheetName(raw, used){
+    var base = raw.replace(/[\\\/?*\[\]:]/g, "-").slice(0, 31) || "Sheet";
+    var name = base, i = 2;
+    while (used[name.toLowerCase()]) {
+      var suffix = " (" + i++ + ")";
+      name = base.slice(0, 31 - suffix.length) + suffix;
+    }
+    used[name.toLowerCase()] = true;
+    return name;
+  }
+
+  function joinOr(list){
+    if (list.length < 2) return list.join("");
+    return list.slice(0, -1).join(", ") + " or " + list[list.length - 1];
+  }
+  function typeIn(list, v){ var n = norm(v); return n !== "" && (list || []).some(function(t){ return norm(t) === n; }); }
+  // State employees and outside agency employees don't need an Augment Staff value.
+  function isExempt(r, c){ return typeIn(settings.stateTypes, r[c.type]) || typeIn(settings.outsideTypes, r[c.type]); }
+  function incomplete(r, c){
+    return [c.display, c.type, c.aug].some(function(h){
+      if (str(r[h]).trim() !== "") return false;
+      return !(h === c.aug && isExempt(r, c));
+    });
+  }
+  var CAT_DEFS = [
+    { key:"state", name:"State Employee",
+      test:function(r, c){ var set = {}; settings.stateTypes.forEach(function(t){ set[norm(t)] = true; }); return !!set[norm(r[c.type])]; },
+      rule:function(c){ return c.type + " is " + joinOr(settings.stateTypes.map(function(t){ return "“" + t + "”"; })); } },
+    { key:"aug", name:"Staff Augmented",
+      test:function(r, c){ return norm(r[c.aug]) === norm(settings.augYes); },
+      rule:function(c){ return c.aug + " is “" + settings.augYes + "”"; } },
+    { key:"ext", name:"External Consultant",
+      test:function(r, c){ return norm(r[c.aug]) === norm(settings.augNo); },
+      rule:function(c){ return c.aug + " is “" + settings.augNo + "”"; } },
+    { key:"need", name:"Needs Info",
+      test:function(r, c){ return incomplete(r, c); },
+      rule:function(c){ return "One or more of " + c.display + ", " + c.type + " or " + c.aug + " is blank. " + c.aug + " may be blank for state and outside agency employees."; } }
+  ];
+
+  function excelSheets(){
+    return (settings.optCatSheets ? state.cats.filter(function(c){ return c.rows.length; }) : []).concat(state.sheets);
+  }
+
+  function regroup(){
+    state.error = null; state.sheets = []; state.cats = [];
+    if (!state.fileName) { render(); return; }
+    var cols = {
+      display: findHeader(settings.colDisplay),
+      type: findHeader(settings.colType),
+      aug: findHeader(settings.colAug)
+    };
+    state.cols = cols;
+    var missing = [];
+    if (!cols.display) missing.push(settings.colDisplay);
+    if (!cols.type) missing.push(settings.colType);
+    if (!cols.aug) missing.push(settings.colAug);
+    if (missing.length) { state.error = { missing: missing }; render(); return; }
+
+    function byName(a, b){ return str(a[cols.display]).localeCompare(str(b[cols.display])); }
+    function augRank(r){
+      var v = norm(r[cols.aug]);
+      return v === norm(settings.augYes) ? 0 : v === norm(settings.augNo) ? 1 : 2;
+    }
+    // Users with a blank field come first. Once all three fields are filled in,
+    // Augment Staff is the first sort key, then Employee Type, then Display Name.
+    function byPriority(a, b){
+      var ia = incomplete(a, cols), ib = incomplete(b, cols);
+      if (ia !== ib) return ia ? -1 : 1;
+      if (ia) return byName(a, b);
+      var ea = isExempt(a, cols), eb = isExempt(b, cols);
+      if (ea !== eb) return ea ? 1 : -1;
+      if (ea) return str(a[cols.type]).localeCompare(str(b[cols.type])) || byName(a, b);
+      return (augRank(a) - augRank(b)) ||
+             str(a[cols.aug]).localeCompare(str(b[cols.aug])) ||
+             str(a[cols.type]).localeCompare(str(b[cols.type])) ||
+             byName(a, b);
+    }
+
+    var used = { "summary":true, "no match":true, "all users":true };
+    CAT_DEFS.forEach(function(d){ used[d.name.toLowerCase()] = true; });
+
+    state.cats = CAT_DEFS.map(function(d){
+      var rs = state.rows.filter(function(r){ return d.test(r, cols); }).sort(byPriority);
+      return { kind:"category", key:d.key, name:d.name, rows:rs, desc:d.rule(cols) };
+    });
+
+    var map = {};
+    state.rows.forEach(function(r){
+      var na = str(r[cols.aug]).trim() === "" && isExempt(r, cols);
+      var t = clean(r[cols.type]), a = na ? "N/A" : clean(r[cols.aug]), k = t + "\u0000" + a + (na ? "\u0000na" : "");
+      (map[k] = map[k] || { type:t, aug:a, na:na, rows:[] }).rows.push(r);
+    });
+    var groups = Object.keys(map).map(function(k){ return map[k]; });
+    groups.sort(function(x,y){ return x.type.localeCompare(y.type) || x.aug.localeCompare(y.aug); });
+
+    var matched = [], singles = [];
+    groups.forEach(function(g){
+      if (g.rows.length > 1 || !settings.optNoMatch) matched.push(g); else singles.push(g.rows[0]);
+    });
+    state.sheets = matched.map(function(g){
+      g.rows.sort(byPriority);
+      return { kind:"group", name:sheetName(g.type + " - " + g.aug, used), type:g.type, aug:g.aug, rows:g.rows,
+               desc:g.na ? cols.type + " is “" + g.type + "” and " + cols.aug + " is blank. It isn’t needed for this " + cols.type + "."
+                         : cols.type + " is “" + g.type + "” and " + cols.aug + " is “" + g.aug + "”" };
+    });
+    if (singles.length) {
+      singles.sort(byPriority);
+      state.sheets.push({ kind:"nomatch", name:"No Match", rows:singles, desc:"Users who are the only one with their " + cols.type + " and " + cols.aug + " combination" });
+    }
+    if (settings.optAll) state.sheets.push({ kind:"all", name:"All Users", rows:state.rows.slice().sort(byPriority), desc:"Every user in the file" });
+
+    var keys = state.sheets.map(function(s){ return s.name; }).concat(state.cats.map(function(c){ return c.name; }));
+    if (!state.current || keys.indexOf(state.current) < 0) state.current = keys[0] || null;
+    render();
+  }
+
+  /* ---------- editable cells ---------- */
+  function optionsFor(h){
+    var out = [], seen = { "":true };
+    state.rows.forEach(function(r){ var v = str(r[h]).trim(); if (!seen[v]) { seen[v] = true; out.push(v); } });
+    function addCI(v){ if (v && !out.some(function(x){ return norm(x) === norm(v); })) out.push(v); }
+    if (h === state.cols.type) settings.stateTypes.concat(settings.outsideTypes || []).forEach(addCI);
+    if (h === state.cols.aug) {
+      addCI(settings.augYes.charAt(0).toUpperCase() + settings.augYes.slice(1));
+      addCI(settings.augNo.charAt(0).toUpperCase() + settings.augNo.slice(1));
+    }
+    out.sort(function(a, b){ return a.localeCompare(b); });
+    return [""].concat(out);
+  }
+  function who(r){ return str(r[state.cols.display]) || "user"; }
+
+  function textCell(r, h){
+    var inp = el("input", { type:"text", class:"cell", "aria-label":h + " for " + who(r) });
+    inp.value = str(r[h]);
+    inp.addEventListener("change", function(){ commitEdit(r, h, inp.value); });
+    inp.addEventListener("keydown", function(e){
+      if (e.key === "Enter") inp.blur();
+      else if (e.key === "Escape") { inp.value = str(r[h]); inp.blur(); }
+    });
+    return inp;
+  }
+  function comboCell(r, h){
+    var cur = str(r[h]).trim();
+    var sel = el("select", { class:"cell", "aria-label":h + " for " + who(r) });
+    optionsFor(h).forEach(function(v){
+      var o = document.createElement("option"); o.value = v; o.textContent = v === "" ? "(Blank)" : v; sel.appendChild(o);
+    });
+    var nw = document.createElement("option"); nw.value = "\u0001new"; nw.textContent = "New value…"; sel.appendChild(nw);
+    sel.value = cur;
+    sel.addEventListener("change", function(){
+      if (sel.value !== "\u0001new") { commitEdit(r, h, sel.value); return; }
+      var inp = el("input", { type:"text", class:"cell", "aria-label":"New " + h + " for " + who(r), placeholder:"Type a new value" });
+      sel.replaceWith(inp); inp.focus();
+      var done = false;
+      function fin(save){
+        if (done) return; done = true;
+        var v = inp.value.trim();
+        if (save && v !== "") commitEdit(r, h, v); else render();
+      }
+      inp.addEventListener("keydown", function(e){
+        if (e.key === "Enter") { e.preventDefault(); fin(true); }
+        else if (e.key === "Escape") fin(false);
+      });
+      inp.addEventListener("blur", function(){ fin(true); });
+    });
+    return sel;
+  }
+
+  /* ---------- rendering ---------- */
+  function plural(n, one, many){ return n + " " + (n === 1 ? one : many); }
+
+  function render(){
+    var main = $("main");
+    main.textContent = "";
+    updateChrome();
+    var info = "Loading…";
+    if (state.fileName) {
+      info = state.fileName + " · " + state.rows.length + " users";
+      if (state.draft) info += " · draft, not shared";
+      else if (state.updatedAt) info += " · updated " + fmtDate(state.updatedAt);
+    } else if (ctx.mode !== "loading") info = "No file loaded";
+    $("fileinfo").textContent = info;
+    $("dlBtn").disabled = !state.sheets.length;
+
+    var edits = state.cols && !state.error ? editCount() : 0;
+    if (state.draft && ctx.mode === "editor") {
+      main.appendChild(el("div", { class:"banner draft" }, [
+        el("span", null, [ el("b", { text:"Draft. " }), "Only you can see this" + (edits ? ", including " + plural(edits, "edited user", "edited users") : "") + ". Everyone else still sees the last shared version." ]),
+        el("div", { class:"acts" }, [
+          edits ? el("button", { class:"btn", text:"Undo edits", onclick:undoEdits }) : null,
+          el("button", { class:"btn", text:"Discard draft", onclick:discardDraft }),
+          el("button", { class:"btn primary", id:"shareBtn", text:"Share update", onclick:shareDraft })
+        ])
+      ]));
+    } else if (edits > 0) {
+      main.appendChild(el("div", { class:"banner edits" }, [
+        el("span", { text:plural(edits, "user was", "users were") + " edited. Groups and the Excel download include your changes." + (ctx.mode === "viewer" ? " They stay on this device and don’t change the shared roster." : "") }),
+        el("div", { class:"acts" }, [ el("button", { class:"btn", text:"Undo all edits", onclick:undoEdits }) ])
+      ]));
+    } else if (ctx.mode === "viewer" && state.fileName) {
+      main.appendChild(el("div", { class:"banner note" }, [ el("span", { text:"This page updates by itself when the owner shares a new weekly file." }) ]));
+    }
+    if (ctx.slow && ctx.mode !== "local" && !ctx.metaSeen) {
+      main.appendChild(el("div", { class:"banner note" }, [ el("span", { text:"The shared roster can’t be reached yet. This page keeps trying." }) ]));
+    }
+
+    if (!state.fileName) {
+      if (ctx.mode === "loading") {
+        main.appendChild(el("div", { class:"empty" }, [ el("h2", { text:"Checking for the latest roster" }), el("p", { text:"One moment." }) ]));
+      } else if (ctx.mode === "viewer") {
+        main.appendChild(el("div", { class:"empty" }, [ el("h2", { text:"No roster has been shared yet" }), el("p", { text:"When the owner uploads the weekly file, it appears here automatically." }) ]));
+      } else {
+        main.appendChild(el("div", { class:"empty" }, [
+          el("h2", { text:"Upload this week’s user list" }),
+          el("p", { text:"The tool groups users by Employee Type and Augment Staff, and by State Employee, Staff Augmented and External Consultant, and flags users with blank fields. Use the gear icon in the top corner to upload your Excel file." }),
+          el("button", { class:"btn primary", text:"Open settings and upload", onclick:openDrawer })
+        ]));
+      }
+      return;
+    }
+    if (state.error) {
+      var found = state.headers.filter(Boolean);
+      var err = el("div", { class:"error" });
+      err.appendChild(el("b", { text:"Column not found: " }));
+      err.appendChild(document.createTextNode(state.error.missing.join(", ") + ". Columns in the file: " + (found.length ? found.join(", ") : "none detected") + "." + (ctx.mode === "viewer" ? " Ask the owner to check the column titles in settings." : " Open settings to change the column titles or upload a different file.")));
+      main.appendChild(err);
+      return;
+    }
+    if (!state.sheets.length) {
+      main.appendChild(el("div", { class:"empty" }, [ el("h2", { text:"No users found" }), el("p", { text:"The file has column titles but no user rows." }) ]));
+      return;
+    }
+
+    /* sidebar */
+    var side = el("div", { class:"panel side" });
+    var noMatch = state.sheets.filter(function(s){ return s.kind === "nomatch"; })[0];
+    side.appendChild(el("div", { class:"stats" }, [
+      el("div", { class:"stat" }, [ el("b", { text:String(state.rows.length) }), el("span", { text:"users" }) ]),
+      el("div", { class:"stat" }, [ el("b", { text:String(excelSheets().length) }), el("span", { text:"sheets" }) ]),
+      el("div", { class:"stat" }, [ el("b", { text:String(noMatch ? noMatch.rows.length : 0) }), el("span", { text:"no match" }) ])
+    ]));
+
+    /* category dropdown */
+    var onCat = state.cats.some(function(c){ return c.name === state.current; });
+    var sel = el("select", { id:"catSel" });
+    sel.appendChild(el("option", { value:"", text:"Choose a category…" }));
+    state.cats.forEach(function(c){ sel.appendChild(el("option", { value:c.name, text:c.name + " (" + c.rows.length + ")" })); });
+    sel.value = onCat ? state.current : "";
+    sel.addEventListener("change", function(){ if (sel.value) { state.current = sel.value; render(); } });
+    side.appendChild(el("div", { class:"catbox" + (onCat ? " active" : "") }, [ el("label", { for:"catSel", text:"Category" }), sel ]));
+
+    side.appendChild(el("div", { class:"sect", text:"By " + state.cols.type + " and " + state.cols.aug }));
+    var types = {};
+    state.sheets.filter(function(s){ return s.kind === "group"; }).forEach(function(s){ (types[s.type] = types[s.type] || []).push(s); });
+    Object.keys(types).forEach(function(t){
+      var total = types[t].reduce(function(n,s){ return n + s.rows.length; }, 0);
+      var g = el("div", { class:"tgroup" }, [
+        el("div", { class:"thead" }, [ el("span", { text:t }), el("small", { text:String(total) }) ])
+      ]);
+      types[t].forEach(function(s){ g.appendChild(itemBtn(s, s.aug)); });
+      side.appendChild(g);
+    });
+    if (noMatch) side.appendChild(el("div", { class:"tgroup nm-wrap" }, [ itemBtn(noMatch, "No Match", true) ]));
+    var all = state.sheets.filter(function(s){ return s.kind === "all"; })[0];
+    if (all) side.appendChild(el("div", { class:"tgroup" }, [ itemBtn(all, "All Users", true) ]));
+    main.appendChild(side);
+
+    /* table */
+    var cur = state.sheets.concat(state.cats).filter(function(s){ return s.name === state.current; })[0] || state.sheets[0];
+    var view = el("div", { class:"panel" });
+    view.appendChild(el("div", { class:"view-head" }, [
+      el("div", null, [ el("h2", { text:cur.name }), el("p", { text:plural(cur.rows.length, "user", "users") + " · " + cur.desc }) ]),
+      el("button", { class:"btn", text:"Download this sheet", onclick:function(){ downloadSheets([cur], cur.name.replace(/\s+/g,"-"), false); } })
+    ]));
+    view.appendChild(el("div", { class:"help", text:"Edit any name, employee type or augment staff value. The user moves to the right groups right away, and the Excel download includes your changes. Edited cells are blue. Blank cells are yellow, and those users are listed first. Once all three fields are filled in, users are sorted by Augment Staff, then Employee Type, then name. State and outside agency employees can leave Augment Staff blank and are sorted last." }));
+
+    var cols = state.cols;
+    var showCols = settings.optAllCols ? state.headers.filter(function(h){ return h !== ""; }) : [cols.display, cols.type, cols.aug];
+    var thead = el("tr", null, [ el("th", { class:"rownum", text:"#" }) ].concat(showCols.map(function(h){ return el("th", { text:h }); })));
+    var tbody = document.createElement("tbody");
+    if (!cur.rows.length) {
+      tbody.appendChild(el("tr", null, [ el("td", { colspan:String(showCols.length + 1), text:"No users match this category right now." }) ]));
+    }
+    cur.rows.forEach(function(r, i){
+      var tds = [ el("td", { class:"rownum", text:String(i+1) }) ];
+      showCols.forEach(function(h){
+        var td = el("td");
+        if (h === cols.display) td.appendChild(textCell(r, h));
+        else if (h === cols.type || h === cols.aug) td.appendChild(comboCell(r, h));
+        else td.textContent = str(r[h]);
+        if (h === cols.display || h === cols.type || h === cols.aug) {
+          if (str(r[h]).trim() === "") td.className = (h === cols.aug && isExempt(r, cols)) ? "na" : "blank";
+          else if (isEdited(r, h)) td.className = "edited";
+        }
+        tds.push(td);
+      });
+      tbody.appendChild(el("tr", null, tds));
+    });
+    view.appendChild(el("div", { class:"tablewrap" }, [ el("table", null, [ el("thead", null, [thead]), tbody ]) ]));
+    main.appendChild(view);
+  }
+
+  function itemBtn(sheet, label, flat){
+    return el("button", { class:"item" + (flat ? " nomatch" : ""), "aria-current": String(sheet.name === state.current), onclick:function(){ state.current = sheet.name; render(); } }, [
+      el("span", { text:label }), el("span", { class:"n", text:String(sheet.rows.length) })
+    ]);
+  }
+
+  /* ---------- sharing (editor) ---------- */
+  function chunkRows(rows){
+    var out = [], cur = [], size = 0, LIMIT = 100000;
+    rows.forEach(function(r){
+      var s = JSON.stringify(r).length + 2;
+      if (cur.length && size + s > LIMIT) { out.push(cur); cur = []; size = 0; }
+      cur.push(r); size += s;
+    });
+    if (cur.length || !out.length) out.push(cur);
+    return out;
+  }
+
+  async function shareDraft(){
+    if (!ctx.db || ctx.mode !== "editor" || !state.draft) return;
+    var btn = $("shareBtn"); if (btn) { btn.disabled = true; btn.textContent = "Sharing…"; }
+    var d = { fileName:state.fileName, headers:state.headers, rows:state.rows.map(function(r){ return Object.assign({}, r); }), updatedAt:new Date().toISOString() };
+    var prevShared = ctx.shared;
+    try {
+      var batchId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      var chunks = chunkRows(d.rows);
+      for (var i = 0; i < chunks.length; i++) {
+        if (btn) btn.textContent = "Sharing " + (i + 1) + "/" + chunks.length + "…";
+        await ctx.db.doc("chunks/" + batchId + "-" + i).set({ batchId:batchId, i:i, rows:chunks[i] });
+      }
+      var meta = { batchId:batchId, chunkCount:chunks.length, fileName:d.fileName, headers:d.headers, rowCount:d.rows.length, uploadedAt:d.updatedAt };
+      ctx.shared = meta; // set first so our own snapshot is not reloaded
+      await ctx.db.doc("meta/settings").set({ settings:settings });
+      await ctx.db.doc("meta/current").set(meta);
+      ctx.sharedData = d;
+      applyData(d, false);
+      toast("Shared. Everyone viewing this page now sees the new roster.");
+      try {
+        var old = await ctx.db.collection("chunks").where("batchId", "!=", batchId).get();
+        for (var j = 0; j < old.docs.length; j++) await ctx.db.doc("chunks/" + old.docs[j].id).delete();
+      } catch (e) { /* old chunks are harmless if cleanup fails */ }
+    } catch (err) {
+      ctx.shared = prevShared;
+      toast("Could not share the update" + (err && err.message ? ": " + err.message : ".") + " Your draft is still here.");
+      render();
+    }
+  }
+  function discardDraft(){
+    state.current = null;
+    applyData(ctx.sharedData, false);
+    toast("Draft discarded.");
+  }
+
+  /* ---------- sharing (everyone): live subscriptions ---------- */
+  async function loadChunks(meta, attempt){
+    var qs = await ctx.db.collection("chunks").where("batchId", "==", meta.batchId).get();
+    var parts = qs.docs.map(function(d){ return d.data(); }).sort(function(a,b){ return a.i - b.i; });
+    if (parts.length < meta.chunkCount && (attempt || 0) < 4) { await sleep(1500); return loadChunks(meta, (attempt || 0) + 1); }
+    if (ctx.shared !== meta) return null; // a newer version arrived meanwhile
+    var rows = [];
+    parts.forEach(function(p){ rows = rows.concat(p.rows || []); });
+    return { fileName:meta.fileName, headers:meta.headers || [], rows:rows, updatedAt:meta.uploadedAt };
+  }
+
+  function subscribe(){
+    var timer = setTimeout(function(){ ctx.slow = true; render(); }, 10000);
+    ctx.db.doc("meta/settings").onSnapshot(function(snap){
+      if (!snap.exists) return;
+      var s = snap.data() && snap.data().settings;
+      if (!s) return;
+      settings = Object.assign({}, DEFAULTS, s);
+      saveSettingsLocal(); syncSettingsUI();
+      if (state.fileName) regroup();
+    }, function(){ /* settings stay local */ });
+
+    ctx.db.doc("meta/current").onSnapshot(async function(snap){
+      clearTimeout(timer); ctx.slow = false; ctx.metaSeen = true;
+      if (!snap.exists) { ctx.shared = null; ctx.sharedData = null; if (!state.draft) applyData(null, false); else render(); return; }
+      var meta = snap.data();
+      if (ctx.shared && ctx.shared.batchId === meta.batchId) return;
+      var isUpdate = !!ctx.shared;
+      ctx.shared = meta;
+      try {
+        var data = await loadChunks(meta, 0);
+        if (!data) return;
+        ctx.sharedData = data;
+        if (!state.draft) {
+          var hadEdits = editCount() > 0;
+          state.current = isUpdate ? state.current : null;
+          applyData(data, false);
+          if (isUpdate) toast("The roster was just updated." + (hadEdits ? " Your local edits were cleared." : ""));
+        } else {
+          toast("A newer roster was shared. Your draft is still showing.");
+        }
+      } catch (e) {
+        toast("Could not load the shared roster. It will retry on the next update.");
+        ctx.shared = null;
+      }
+    }, function(){ ctx.metaSeen = true; ctx.slow = true; render(); });
+  }
+
+  function initShare(){
+    ctx.mode = "local";
+    render();
+  }
+
+  /* ---------- Excel download ---------- */
+  function orderedHeaders(){
+    var keys = keyHeaders();
+    return keys.concat(state.headers.filter(function(h){ return h !== "" && keys.indexOf(h) < 0; }));
+  }
+  function widths(hdrs, rows){
+    return hdrs.map(function(h){
+      var w = String(h).length;
+      rows.forEach(function(r){ w = Math.max(w, str(r[h]).length); });
+      return { wch: Math.min(Math.max(w + 2, 12), 50) };
+    });
+  }
+
+  function buildWorkbook(sheets, withSummary){
+    var wb = XLSX.utils.book_new();
+    var hdrs = orderedHeaders();
+    var c = state.cols;
+    if (withSummary) {
+      var edits = editCount();
+      var hasNoMatch = sheets.some(function(s){ return s.kind === "nomatch"; });
+      var hasCats = sheets.some(function(s){ return s.kind === "category"; });
+      var aoa = [
+        ["Roster split by " + c.type + " and " + c.aug],
+        [],
+        ["Source file", state.fileName],
+        ["Roster updated", fmtDate(state.updatedAt) || fmtDate(new Date().toISOString())],
+        ["File created", fmtDate(new Date().toISOString())],
+        ["Total users", state.rows.length],
+        ["Number of sheets", sheets.length]
+      ];
+      if (edits) aoa.push(["Edited in the tool", plural(edits, "user was", "users were") + " changed by hand before this file was created. The sheets below reflect those changes."]);
+      aoa.push([]);
+      aoa.push(["How to read this file"]);
+      aoa.push(["Each sheet lists users who share the same " + c.type + " and " + c.aug + ". The sheet name shows both values."]);
+      if (hasCats) aoa.push(["State Employee, Staff Augmented, External Consultant and Needs Info sheets are categories. A user can be on a category sheet and also on their own " + c.type + " sheet."]);
+      if (hasNoMatch) aoa.push(["The “No Match” sheet lists users who are the only one with their combination. Their own values are shown in the columns."]);
+      aoa.push(["Every sheet keeps all columns from the source file, with " + c.display + ", " + c.type + " and " + c.aug + " first. Users with a blank value are listed first. The rest are sorted by " + c.aug + ", then " + c.type + ", then " + c.display + "."]);
+      aoa.push(["State and outside agency employees don’t need an " + c.aug + " value. They are not listed as Needs Info for it, and they are sorted after everyone else by " + c.type + ", then " + c.display + "."]);
+      aoa.push(["Select a sheet name below to jump to it."]);
+      aoa.push([]);
+      var headRow = aoa.length + 1;
+      aoa.push(["Sheet", "Users", "What this sheet contains"]);
+      sheets.forEach(function(s){ aoa.push([s.name, s.rows.length, s.desc || ""]); });
+      var ws0 = XLSX.utils.aoa_to_sheet(aoa);
+      sheets.forEach(function(s, i){
+        var ref = "A" + (headRow + 1 + i);
+        if (ws0[ref]) ws0[ref].l = { Target:"#'" + s.name.replace(/'/g, "''") + "'!A1", Tooltip:"Go to " + s.name };
+      });
+      ws0["!cols"] = [{ wch:34 }, { wch:10 }, { wch:100 }];
+      XLSX.utils.book_append_sheet(wb, ws0, "Summary");
+    }
+    sheets.forEach(function(s){
+      var ws = XLSX.utils.json_to_sheet(s.rows, { header:hdrs });
+      ws["!cols"] = widths(hdrs, s.rows);
+      if (ws["!ref"]) ws["!autofilter"] = { ref: ws["!ref"] };
+      XLSX.utils.book_append_sheet(wb, ws, s.name);
+    });
+    return wb;
+  }
+
+  async function saveBlob(filename, blob){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+  async function downloadSheets(sheets, label, withSummary){
+    try {
+      var wb = buildWorkbook(sheets, withSummary);
+      var buf = XLSX.write(wb, { bookType:"xlsx", type:"array" });
+      var stamp = new Date().toISOString().slice(0,10);
+      await saveBlob((label || "roster-split") + "-" + stamp + ".xlsx", new Blob([buf], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      toast("Excel file saved.");
+    } catch (err) {
+      if (err && err.code === "declined") return;
+      toast("Could not save the file" + (err && err.message ? ": " + err.message : "."));
+    }
+  }
+  $("dlBtn").addEventListener("click", function(){ downloadSheets(excelSheets(), "roster-split", settings.optSummary); });
+
+  syncSettingsUI();
+  render();
+  initShare();
+})();
+</script>
+</body>
+</html>
